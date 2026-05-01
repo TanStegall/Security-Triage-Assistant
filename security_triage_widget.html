@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Security Triage Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0b0e14;
+      --surface:   #111520;
+      --surface2:  #171c2b;
+      --border:    #1e2540;
+      --border2:   #2a3260;
+      --text:      #c8d0e8;
+      --text-dim:  #5a6380;
+      --text-mid:  #8892b0;
+      --accent:    #4fc3f7;
+      --high:      #ff5f5f;
+      --high-bg:   rgba(255,95,95,0.08);
+      --high-bd:   rgba(255,95,95,0.25);
+      --med:       #f59e0b;
+      --med-bg:    rgba(245,158,11,0.08);
+      --med-bd:    rgba(245,158,11,0.25);
+      --low:       #34d399;
+      --low-bg:    rgba(52,211,153,0.08);
+      --low-bd:    rgba(52,211,153,0.25);
+      --mono: 'IBM Plex Mono', monospace;
+      --sans: 'IBM Plex Sans', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ── Layout ───────────────────────────────────────────── */
+    .page {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 4rem;
+    }
+
+    /* ── Header ───────────────────────────────────────────── */
+    header {
+      margin-bottom: 2.5rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem;
+    }
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 0.75rem;
+    }
+    .badge {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      padding: 3px 8px;
+      border-radius: 3px;
+      border: 1px solid var(--border2);
+      color: var(--accent);
+      background: rgba(79,195,247,0.06);
+    }
+    h1 {
+      font-size: clamp(1.4rem, 4vw, 2rem);
+      font-weight: 300;
+      letter-spacing: -0.02em;
+      color: #e8edf8;
+      line-height: 1.2;
+      margin-bottom: 0.4rem;
+    }
+    h1 span { color: var(--accent); font-weight: 500; }
+    .subtitle {
+      font-size: 13px;
+      color: var(--text-dim);
+      font-family: var(--mono);
+    }
+
+    /* ── Input area ───────────────────────────────────────── */
+    .input-section { margin-bottom: 1.25rem; }
+
+    .input-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .input-label::before {
+      content: '';
+      display: inline-block;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    textarea {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.6;
+      padding: 12px 14px;
+      resize: vertical;
+      min-height: 72px;
+      transition: border-color 0.2s;
+    }
+    textarea:focus { outline: none; border-color: var(--border2); }
+    textarea::placeholder { color: var(--text-dim); }
+
+    /* ── Sample alerts ────────────────────────────────────── */
+    .samples-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .samples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 1.25rem;
+    }
+    .sample-btn {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 5px 12px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-mid);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .sample-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(79,195,247,0.05);
+    }
+
+    /* ── Run button ───────────────────────────────────────── */
+    .run-btn {
+      width: 100%;
+      padding: 11px;
+      font-family: var(--mono);
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      font-weight: 500;
+      border: 1px solid var(--border2);
+      border-radius: 6px;
+      background: rgba(79,195,247,0.07);
+      color: var(--accent);
+      cursor: pointer;
+      transition: all 0.15s;
+      margin-bottom: 2rem;
+    }
+    .run-btn:hover:not(:disabled) {
+      background: rgba(79,195,247,0.13);
+      border-color: var(--accent);
+    }
+    .run-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* ── Pipeline grid ────────────────────────────────────── */
+    .pipeline {
+      display: grid;
+      grid-template-columns: 1fr 48px 1fr;
+      align-items: start;
+      gap: 0;
+      margin-bottom: 1.5rem;
+    }
+
+    /* ── Agent cards ──────────────────────────────────────── */
+    .agent-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      transition: border-color 0.3s;
+    }
+    .agent-card.state-running { border-color: var(--accent); }
+    .agent-card.state-high    { border-color: var(--high); }
+    .agent-card.state-medium  { border-color: var(--med); }
+    .agent-card.state-low     { border-color: var(--low); }
+
+    .agent-head {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .agent-num {
+      width: 22px; height: 22px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: var(--surface2);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+      transition: all 0.3s;
+    }
+    .agent-card.state-running .agent-num {
+      background: rgba(79,195,247,0.1);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    .agent-card.state-high .agent-num    { background: var(--high-bg); color: var(--high); border-color: var(--high-bd); }
+    .agent-card.state-medium .agent-num  { background: var(--med-bg);  color: var(--med);  border-color: var(--med-bd); }
+    .agent-card.state-low .agent-num     { background: var(--low-bg);  color: var(--low);  border-color: var(--low-bd); }
+
+    .agent-info {}
+    .agent-name {
+      font-size: 13px;
+      font-weight: 500;
+      color: #dde4f5;
+    }
+    .agent-role {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 0.04em;
+    }
+
+    .agent-body {
+      padding: 14px;
+      min-height: 120px;
+    }
+
+    /* ── Arrow connector ──────────────────────────────────── */
+    .connector {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-top: 46px;
+    }
+    .arrow-line {
+      display: flex;
+      align-items: center;
+      gap: 0;
+    }
+    .arrow-line .line {
+      width: 16px;
+      height: 1px;
+      background: var(--border);
+      transition: background 0.3s;
+    }
+    .arrow-line .head {
+      width: 0; height: 0;
+      border-top: 5px solid transparent;
+      border-bottom: 5px solid transparent;
+      border-left: 7px solid var(--border);
+      transition: border-left-color 0.3s;
+    }
+    .arrow-line.lit .line { background: var(--low); }
+    .arrow-line.lit .head { border-left-color: var(--low); }
+
+    /* ── Content inside cards ─────────────────────────────── */
+    .c-idle {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+    .c-idle::before { content: '// '; }
+
+    .c-loading {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent);
+    }
+    .c-loading::after {
+      content: '';
+      animation: blink 0.8s steps(3,end) infinite;
+    }
+    @keyframes blink { 0%,100%{content:''} 33%{content:'.'} 66%{content:'..'} }
+
+    .field-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+      margin-top: 12px;
+    }
+    .field-label:first-child { margin-top: 0; }
+
+    .sev-badge {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 10px;
+      border-radius: 4px;
+      letter-spacing: 0.05em;
+    }
+    .sev-High   { background: var(--high-bg); color: var(--high); border: 1px solid var(--high-bd); }
+    .sev-Medium { background: var(--med-bg);  color: var(--med);  border: 1px solid var(--med-bd); }
+    .sev-Low    { background: var(--low-bg);  color: var(--low);  border: 1px solid var(--low-bd); }
+
+    .reason-text {
+      font-size: 13px;
+      color: var(--text-mid);
+      line-height: 1.55;
+    }
+
+    .indicators {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-top: 2px;
+    }
+    .ind-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--med);
+      background: var(--med-bg);
+      border: 1px solid var(--med-bd);
+      padding: 2px 8px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .actions-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .action-item {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+    }
+    .action-n {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      flex-shrink: 0;
+      min-width: 18px;
+    }
+    .action-text {
+      font-size: 13px;
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .action-text.urgent { color: var(--high); }
+
+    .ticket-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-mid);
+      line-height: 1.55;
+      margin-top: 2px;
+    }
+
+    /* ── Handoff note ─────────────────────────────────────── */
+    .handoff {
+      text-align: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      padding: 9px 14px;
+      margin-bottom: 1.5rem;
+      display: none;
+      letter-spacing: 0.02em;
+    }
+    .handoff.visible { display: block; }
+    .handoff span { color: var(--low); }
+
+    /* ── Footer ───────────────────────────────────────────── */
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .footer-left {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+    .footer-right {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+    .footer-right a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .footer-right a:hover { text-decoration: underline; }
+
+    /* ── Responsive ───────────────────────────────────────── */
+    @media (max-width: 580px) {
+      .pipeline {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+      .connector { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <header>
+    <div class="badge-row">
+      <span class="badge">TWO-AGENT SYSTEM</span>
+      <span class="badge">NO API REQUIRED</span>
+      <span class="badge">PURE JS</span>
+    </div>
+    <h1>Security <span>Triage</span> Assistant</h1>
+    <div class="subtitle">// agent-1 classifies → agent-2 recommends → you respond</div>
+  </header>
+
+  <!-- Alert input -->
+  <div class="input-section">
+    <div class="input-label">Raw alert or log entry</div>
+    <textarea id="alertInput" placeholder="Paste a security alert here, or choose a sample below...">Multiple failed SSH login attempts detected from IP 192.168.99.45 — 47 failures in 2 minutes.</textarea>
+  </div>
+
+  <!-- Sample presets -->
+  <div class="samples-label">// sample alerts</div>
+  <div class="samples">
+    <button class="sample-btn" onclick="setAlert(0)">SSH brute force</button>
+    <button class="sample-btn" onclick="setAlert(1)">Off-hours login</button>
+    <button class="sample-btn" onclick="setAlert(2)">Ransomware detected</button>
+    <button class="sample-btn" onclick="setAlert(3)">Unauthorized DB access</button>
+    <button class="sample-btn" onclick="setAlert(4)">Phishing link clicked</button>
+  </div>
+
+  <!-- Run button -->
+  <button class="run-btn" id="runBtn" onclick="runTriage()">▶ run_triage(alert)</button>
+
+  <!-- Pipeline -->
+  <div class="pipeline">
+
+    <!-- Agent 1 -->
+    <div class="agent-card" id="card1">
+      <div class="agent-head">
+        <div class="agent-num" id="num1">1</div>
+        <div class="agent-info">
+          <div class="agent-name">Alert Analyzer</div>
+          <div class="agent-role">classify severity + explain</div>
+        </div>
+      </div>
+      <div class="agent-body" id="body1">
+        <div class="c-idle">waiting for input</div>
+      </div>
+    </div>
+
+    <!-- Arrow -->
+    <div class="connector">
+      <div class="arrow-line" id="arrow">
+        <div class="line"></div>
+        <div class="head"></div>
+      </div>
+    </div>
+
+    <!-- Agent 2 -->
+    <div class="agent-card" id="card2">
+      <div class="agent-head">
+        <div class="agent-num" id="num2">2</div>
+        <div class="agent-info">
+          <div class="agent-name">Response Recommender</div>
+          <div class="agent-role">SOC actions + ticket note</div>
+        </div>
+      </div>
+      <div class="agent-body" id="body2">
+        <div class="c-idle">waiting for agent 1</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Handoff note -->
+  <div class="handoff" id="handoff">
+    // agent-1 output <span>{ severity, reason, indicators }</span> passed to agent-2 — raw alert not forwarded
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-left">security-triage-assistant &nbsp;|&nbsp; two-agent demo</div>
+    <div class="footer-right">
+      pure javascript &mdash; no api key &mdash;
+      <a href="https://github.com" target="_blank" rel="noopener">view on github ↗</a>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+  /* ── Sample alerts ───────────────────────────────────────── */
+  const SAMPLES = [
+    "Multiple failed SSH login attempts detected from IP 192.168.99.45 — 47 failures in 2 minutes.",
+    "User 'jdoe' logged in at 2:47 AM from an unrecognized country (Nigeria). Normal work hours are 9-5 EST.",
+    "Antivirus flagged file 'invoice_2024.exe' as ransomware on workstation WS-042.",
+    "Privileged account 'svc_backup' used to access the HR database — account is not authorized for that system.",
+    "A phishing email with a malicious link was clicked by 3 employees; link led to a credential harvesting page."
+  ];
+
+  function setAlert(i) {
+    document.getElementById('alertInput').value = SAMPLES[i];
+  }
+
+  /* ── Agent 1: Alert Analyzer ─────────────────────────────── */
+  function agent1(alertText) {
+    const a = alertText.toLowerCase();
+
+    const HIGH = ["ransomware","malware","virus","trojan","credential harvest","phishing",
+                  "privilege escalat","unauthorized access","data exfiltrat","breach"];
+    const MED  = ["failed login","failed ssh","login attempt","unrecognized","unusual location",
+                  "off-hours","after hours","not authorized","anomalous"];
+    const LOW  = ["policy violation","password expired","certificate expir",
+                  "outdated software","firewall log","port scan"];
+
+    for (const kw of HIGH) {
+      if (a.includes(kw)) return {
+        severity: "High",
+        reason: `Contains high-risk indicator "${kw}". This event signals an active or imminent breach and requires immediate response.`,
+        indicators: [kw, "potential breach", "immediate action required"]
+      };
+    }
+    for (const kw of MED) {
+      if (a.includes(kw)) return {
+        severity: "Medium",
+        reason: `Contains suspicious indicator "${kw}". Behavior is abnormal but not yet confirmed malicious — investigation needed.`,
+        indicators: [kw, "suspicious behavior", "analyst review required"]
+      };
+    }
+    for (const kw of LOW) {
+      if (a.includes(kw)) return {
+        severity: "Low",
+        reason: `Matches low-risk indicator "${kw}". Likely a compliance or hygiene issue, not an active attack.`,
+        indicators: [kw, "compliance gap", "scheduled remediation"]
+      };
+    }
+    return {
+      severity: "Medium",
+      reason: "No specific severity keywords detected. Defaulting to Medium — manual analyst review recommended.",
+      indicators: ["unclassified event", "manual review required"]
+    };
+  }
+
+  /* ── Agent 2: Response Recommender ──────────────────────── */
+  // NOTE: agent2 receives only agent1's output dict — never the raw alert.
+  // This is the multi-agent handoff pattern.
+  function agent2(agent1Output) {
+    const s = agent1Output.severity;
+
+    if (s === "High") return {
+      actions: [
+        { text: "IMMEDIATE: Isolate the affected system from the network", urgent: true },
+        { text: "IMMEDIATE: Disable involved user account(s) pending investigation", urgent: true },
+        { text: "IMMEDIATE: Notify IR team — escalate to Tier 2/3 analyst", urgent: true },
+        { text: "Preserve logs — do not reboot or wipe before forensics", urgent: false },
+        { text: "Open a P1 incident ticket with timestamp and initial findings", urgent: false },
+        { text: "Begin chain-of-custody documentation for affected assets", urgent: false },
+        { text: "Notify leadership / CISO if data breach is possible", urgent: false },
+        { text: "After containment: force password reset + enforce MFA for all users", urgent: false },
+        { text: "Document as a POA&M item if compliance controls failed", urgent: false }
+      ],
+      ticket: "P1 Incident — High-severity event detected. Immediate containment and escalation required. Preserve evidence. Open formal IR process."
+    };
+
+    if (s === "Medium") return {
+      actions: [
+        { text: "Review authentication logs for the flagged account and IP address", urgent: false },
+        { text: "Verify with account owner whether activity was intentional", urgent: false },
+        { text: "Check if source IP appears on threat intelligence blocklists", urgent: false },
+        { text: "Open a Tier 1 investigation ticket — assign to on-call analyst", urgent: false },
+        { text: "Monitor account for additional suspicious behavior (24–48 hrs)", urgent: false },
+        { text: "Require MFA verification for next login from this account", urgent: false },
+        { text: "Consider temporarily geo-blocking the suspicious IP or region", urgent: false },
+        { text: "If behavior repeats, escalate to High and initiate IR playbook", urgent: false }
+      ],
+      ticket: "P2 Investigation — Suspicious activity detected. Analyst review within 4 hours. Monitor and escalate if confirmed malicious."
+    };
+
+    return {
+      actions: [
+        { text: "Log the event in your SIEM and tag for weekly review", urgent: false },
+        { text: "No immediate action required — treat as informational", urgent: false },
+        { text: "If compliance gap (expired cert, outdated software): create POA&M item, assign owner + deadline", urgent: false },
+        { text: "Include in next security posture report", urgent: false },
+        { text: "Schedule remediation during next maintenance window", urgent: false }
+      ],
+      ticket: "P3 / Informational — Low-risk event logged. No immediate action. Schedule remediation; document in POA&M if compliance-related."
+    };
+  }
+
+  /* ── Helpers ─────────────────────────────────────────────── */
+  function stateClass(severity) {
+    return { High: "state-high", Medium: "state-medium", Low: "state-low" }[severity] || "state-medium";
+  }
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  /* ── Main orchestrator ───────────────────────────────────── */
+  async function runTriage() {
+    const alertText = document.getElementById('alertInput').value.trim();
+    if (!alertText) return;
+
+    const btn    = document.getElementById('runBtn');
+    const card1  = document.getElementById('card1');
+    const body1  = document.getElementById('body1');
+    const card2  = document.getElementById('card2');
+    const body2  = document.getElementById('body2');
+    const arrow  = document.getElementById('arrow');
+    const handoff = document.getElementById('handoff');
+
+    // Reset
+    btn.disabled = true;
+    handoff.classList.remove('visible');
+    card1.className = 'agent-card';
+    card2.className = 'agent-card';
+    arrow.className = 'arrow-line';
+    body2.innerHTML = '<div class="c-idle">waiting for agent 1</div>';
+
+    // ── Step 1: Agent 1 runs ────────────────────────────────
+    card1.className = 'agent-card state-running';
+    body1.innerHTML = '<div class="c-loading">agent_1.analyze(alert)</div>';
+    await sleep(900);
+
+    const r1 = agent1(alertText);
+
+    card1.className = 'agent-card ' + stateClass(r1.severity);
+    body1.innerHTML = `
+      <div class="field-label">severity</div>
+      <div><span class="sev-badge sev-${r1.severity}">${r1.severity.toUpperCase()}</span></div>
+      <div class="field-label">reasoning</div>
+      <div class="reason-text">${r1.reason}</div>
+      <div class="field-label">indicators</div>
+      <div class="indicators">
+        ${r1.indicators.map(i => `<span class="ind-tag">${i}</span>`).join('')}
+      </div>`;
+
+    // ── Handoff ─────────────────────────────────────────────
+    arrow.className = 'arrow-line lit';
+    handoff.classList.add('visible');
+    await sleep(500);
+
+    // ── Step 2: Agent 2 runs ────────────────────────────────
+    // Agent 2 receives r1 (structured dict), NOT alertText
+    card2.className = 'agent-card state-running';
+    body2.innerHTML = '<div class="c-loading">agent_2.recommend(agent1_output)</div>';
+    await sleep(800);
+
+    const r2 = agent2(r1);
+
+    card2.className = 'agent-card ' + stateClass(r1.severity);
+    body2.innerHTML = `
+      <div class="field-label">recommended actions</div>
+      <div class="actions-list">
+        ${r2.actions.map((a, i) => `
+          <div class="action-item">
+            <span class="action-n">${i + 1}.</span>
+            <span class="action-text${a.urgent ? ' urgent' : ''}">${a.text}</span>
+          </div>`).join('')}
+      </div>
+      <div class="field-label">ticket / poa&m note</div>
+      <div class="ticket-box">${r2.ticket}</div>`;
+
+    btn.disabled = false;
+  }
+</script>
+</body>
+</html>
